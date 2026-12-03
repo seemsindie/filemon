@@ -25,7 +25,7 @@ jobs:
           - {name: windows-msvc, os: windows-2025, cc: cl, cxx: cl, generator: Ninja}
           - {name: windows-clang, os: windows-2025, cc: clang-cl, cxx: clang-cl, generator: Ninja}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Configure MSVC environment
         if: runner.os == 'Windows'
         shell: pwsh
@@ -53,14 +53,14 @@ jobs:
           else
             cp build/watch build/callbacks dist/
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: success() && github.event_name == 'push'
         with:
           name: filemon-${{ matrix.name }}-${{ runner.arch }}
           path: dist/
           retention-days: 14
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: diagnostics-${{ matrix.name }}
@@ -76,11 +76,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DFILEMON_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
       - run: cmake --build build --parallel 4
       - run: ctest --test-dir build --output-on-failure --timeout 180
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: sanitizer-${{ matrix.os }}
@@ -90,7 +90,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: sudo apt-get update && sudo apt-get install -y valgrind
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build --parallel 4
       - run: valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=all --track-fds=yes build/test-combined
@@ -99,12 +99,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - run: python3 -m venv .venv && .venv/bin/pip install clang-format==23.1.5
       - run: .venv/bin/clang-format --dry-run --Werror filemon.h examples/*.c tests/*.c
       - run: clang -std=c99 -I. -Wdocumentation -Werror -fsyntax-only tests/client.c
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version: '1.24'
+          cache: false
       - run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - run: actionlint

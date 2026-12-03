@@ -647,8 +647,17 @@ static void test_delivery_oom(fm_backend backend)
     init(&f, backend, 0);
     f.id = add(&f, f.root, 0, backend);
     put(&f, "oom", "x");
-    /* Force the polling deadline without sleeping or depending on scheduler speed. */
+    /* Force backend work without depending on notification delivery timing. */
     fm__find(f.ctx, f.id)->next_scan = 0;
+#ifdef FM__FSEVENTS
+    if (backend == FM_BACKEND_FSEVENTS)
+    {
+        fm__watch *w = fm__find(f.ctx, f.id);
+        pthread_mutex_lock(&w->notification_lock);
+        w->notification_dirty = 1;
+        pthread_mutex_unlock(&w->notification_lock);
+    }
+#endif
     allocation_budget = 0;
     result = fm_read(f.ctx, 0, &events, &count);
     allocation_budget = -1;
