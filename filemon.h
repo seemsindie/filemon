@@ -825,20 +825,30 @@ static void fm__win_records(fm_context *c, fm__win_watch *w, DWORD bytes)
     }
     while (offset < bytes)
     {
-        FILE_NOTIFY_INFORMATION *r = (FILE_NOTIFY_INFORMATION *)(w->buffer.bytes + offset);
+        FILE_NOTIFY_INFORMATION header;
+        const FILE_NOTIFY_INFORMATION *r = &header;
         char *path;
         fm_entry_type kind = FM_ENTRY_UNKNOWN;
         wchar_t *wide;
         DWORD attr;
         int accepted;
-        if (bytes - offset < offsetof(FILE_NOTIFY_INFORMATION, FileName) ||
-            r->FileNameLength % sizeof(wchar_t) ||
+        if (bytes - offset < offsetof(FILE_NOTIFY_INFORMATION, FileName))
+        {
+            w->rescan = 1;
+            break;
+        }
+        /* Some providers pack records on WCHAR boundaries rather than DWORD
+         * boundaries. Copy scalar fields before accessing an unaligned header. */
+        memcpy(&header, w->buffer.bytes + offset, offsetof(FILE_NOTIFY_INFORMATION, FileName));
+        if (r->FileNameLength % sizeof(wchar_t) ||
             r->FileNameLength > bytes - offset - offsetof(FILE_NOTIFY_INFORMATION, FileName))
         {
             w->rescan = 1;
             break;
         }
-        path = fm__win_utf8(r->FileName, (int)(r->FileNameLength / sizeof(wchar_t)));
+        path = fm__win_utf8((const wchar_t *)(w->buffer.bytes + offset +
+                                              offsetof(FILE_NOTIFY_INFORMATION, FileName)),
+                            (int)(r->FileNameLength / sizeof(wchar_t)));
         if (!path)
         {
             DWORD error = GetLastError();
@@ -909,7 +919,7 @@ static void fm__win_records(fm_context *c, fm__win_watch *w, DWORD bytes)
         if (!r->NextEntryOffset)
             break;
         if (r->NextEntryOffset < offsetof(FILE_NOTIFY_INFORMATION, FileName) + r->FileNameLength ||
-            r->NextEntryOffset % sizeof(DWORD) || r->NextEntryOffset >= bytes - offset)
+            r->NextEntryOffset % sizeof(wchar_t) || r->NextEntryOffset >= bytes - offset)
         {
             w->rescan = 1;
             break;

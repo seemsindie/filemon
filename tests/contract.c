@@ -591,6 +591,26 @@ static void native_records(void)
     CHECK(context->events[0].type == FM_EVENT_RENAMED);
     CHECK(!strcmp(context->events[0].old_path, "old"));
     fm__win_clear(context);
+    /* Packed provider records can have a WCHAR-aligned, non-DWORD offset. */
+    record->Action = FILE_ACTION_RENAMED_OLD_NAME;
+    record->NextEntryOffset = bytes;
+    memcpy(record->FileName, L"old", record->FileNameLength);
+    {
+        FILE_NOTIFY_INFORMATION next;
+        memset(&next, 0, sizeof(next));
+        next.Action = FILE_ACTION_RENAMED_NEW_NAME;
+        next.FileNameLength = 3 * sizeof(wchar_t);
+        memcpy(w.buffer.bytes + bytes, &next, offsetof(FILE_NOTIFY_INFORMATION, FileName));
+        memcpy(w.buffer.bytes + bytes + offsetof(FILE_NOTIFY_INFORMATION, FileName), L"new",
+               next.FileNameLength);
+    }
+    fm__win_records(context, &w, bytes * 2);
+    CHECK(!w.rescan && context->count == 1);
+    CHECK(context->events[0].type == FM_EVENT_RENAMED);
+    CHECK(!strcmp(context->events[0].path, "new"));
+    CHECK(!strcmp(context->events[0].old_path, "old"));
+    fm__win_clear(context);
+    record->NextEntryOffset = 0;
     fm__win_records(context, &w, 0);
     CHECK(w.rescan);
     w.rescan = 0;
