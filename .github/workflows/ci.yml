@@ -1,0 +1,110 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-gcc, os: ubuntu-24.04, cc: gcc, cxx: g++, generator: Ninja}
+          - {name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++, generator: Ninja}
+          - {name: macos-clang, os: macos-15, cc: clang, cxx: clang++, generator: Ninja}
+          - {name: windows-msvc, os: windows-2025, cc: cl, cxx: cl, generator: Ninja}
+          - {name: windows-clang, os: windows-2025, cc: clang-cl, cxx: clang-cl, generator: Ninja}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure MSVC environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual Studio C++ tools not found' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          Get-ChildItem Env: | Where-Object { $_.Name -notmatch '^(GITHUB_|RUNNER_|NODE_OPTIONS$)' } | ForEach-Object { "$($_.Name)=$($_.Value)" >> $env:GITHUB_ENV }
+      - name: Configure
+        run: cmake -S . -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - name: Build C and C++ examples and tests
+        run: cmake --build build --parallel 4
+      - name: Test all available backends
+        run: ctest --test-dir build --output-on-failure --timeout 180
+      - name: Package examples and single header
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp filemon.h LICENSE README.md dist/
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp build/watch.exe build/callbacks.exe dist/
+          else
+            cp build/watch build/callbacks dist/
+          fi
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name == 'push'
+        with:
+          name: filemon-${{ matrix.name }}-${{ runner.arch }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: diagnostics-${{ matrix.name }}
+          path: |
+            build/Testing/Temporary/
+            build/CMakeFiles/CMakeConfigureLog.yaml
+          retention-days: 14
+  sanitize:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DFILEMON_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build --parallel 4
+      - run: ctest --test-dir build --output-on-failure --timeout 180
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sanitizer-${{ matrix.os }}
+          path: build/Testing/Temporary/
+          retention-days: 14
+  valgrind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y valgrind
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build --parallel 4
+      - run: valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=all --track-fds=yes build/test-combined
+      - run: valgrind --error-exitcode=1 --leak-check=full --errors-for-leak-kinds=all --track-fds=yes build/contract-combined
+  style:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv .venv && .venv/bin/pip install clang-format==23.1.5
+      - run: .venv/bin/clang-format --dry-run --Werror filemon.h examples/*.c tests/*.c
+      - run: clang -std=c99 -I. -Wdocumentation -Werror -fsyntax-only tests/client.c
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+      - run: actionlint
