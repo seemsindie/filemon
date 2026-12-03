@@ -23,7 +23,8 @@ Everywhere else, just `#include "filemon.h"`. On POSIX, compile the implementati
 `-D_XOPEN_SOURCE=700` (or an equivalent feature-test environment exposing POSIX.1-2008).
 C++ clients can link an implementation compiled as C. Declaration-only includes
 need no POSIX feature macros. Linux needs no additional libraries; older POSIX
-systems may require `-lrt` for `clock_gettime`. macOS native builds link
+systems may require `-lrt` for `clock_gettime`. macOS builds also require `-D_DARWIN_C_SOURCE` to expose the Darwin filesystem
+interfaces; native builds link
 `-framework CoreServices -framework CoreFoundation`. Windows uses system libraries
 and UTF-8 paths; MSVC builds use `/std:c11` for C and `/std:c++14` for C++.
 The implementation remains C99/C++11 source compatible.

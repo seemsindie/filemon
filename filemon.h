@@ -528,8 +528,9 @@ static wchar_t *fm__win_path(const wchar_t *base, const char *relative)
     if (p)
     {
         memcpy(p, base, a * sizeof(*p));
-        p[a] = '\\';
-        memcpy(p + a + 1, tail, (b + 1) * sizeof(*p));
+        if (b && a && base[a - 1] != '\\')
+            p[a++] = '\\';
+        memcpy(p + a, tail, (b + 1) * sizeof(*p));
     }
     else
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);

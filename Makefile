@@ -10,6 +10,7 @@ WARN = -Wall -Wextra -Wpedantic -Werror
 POSIX = -D_XOPEN_SOURCE=700
 INCLUDES = -I.
 ifeq ($(shell uname -s),Darwin)
+POSIX += -D_DARWIN_C_SOURCE
 LDLIBS += -framework CoreServices -framework CoreFoundation
 endif
 C_BUILD = $(CC) $(CPPFLAGS) $(POSIX) $(INCLUDES) $(CFLAGS) $(WARN) -std=c99

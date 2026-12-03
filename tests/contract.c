@@ -176,11 +176,15 @@ static fm_watch_id watch(const char *path, uint32_t flags, fm_backend backend)
 {
     fm_watch_desc d = {0};
     fm_watch_id id;
+    fm_result result;
     d.path = path;
     d.flags = flags;
     d.backend = backend;
     d.user = context;
-    CHECK(fm_watch(context, &d, &id) == FM_OK);
+    result = fm_watch(context, &d, &id);
+    if (result != FM_OK)
+        fprintf(stderr, "watch backend=%d path=%s: %s\n", backend, path, fm_result_string(result));
+    CHECK(result == FM_OK);
     CHECK(id);
     CHECK(fm_watch_backend(context, id) == backend);
     return id;

@@ -39,7 +39,7 @@ int main(int argc, char **argv)
 {
     fm_context *ctx = NULL;
     fm_watch_desc desc = {NULL, 0, FM_BACKEND_AUTO, NULL};
-    fm_watch_id id;
+    fm_watch_id id = 0;
     fm_result result;
     int i, exit_status = 0;
     for (i = 1; i < argc; ++i)
