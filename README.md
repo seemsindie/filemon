@@ -1,5 +1,7 @@
 # filemon.h
 
+[![CI](https://github.com/seemsindie/filemon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/seemsindie/filemon/actions/workflows/ci.yml)
+
 Single-header C99 file watching, also usable from C++11. MIT licensed, with no
 third-party dependencies. **v0.2.0 is experimental.**
 
@@ -112,9 +114,10 @@ AUTO falls back only when the native backend is unavailable or reports an
 unsupported operation, not on permissions or resource exhaustion. Native events
 may miss remote filesystem changes; use polling explicitly for those cases.
 
-Linux runtime tests pass locally. Windows cross-compilation is checked locally;
-Windows runtime and macOS validation require the configured hosted CI jobs.
-A configured CI matrix is not yet a claim of validated platform support.
+The CI matrix runs backend runtime tests on Linux x64 (GCC and Clang), Windows
+x64 (MSVC and clang-cl), and macOS ARM64 (Apple Clang). The badge above reports the
+latest `main` run. Validation is limited to these configurations; other operating
+system versions, architectures, and filesystems are not covered by this matrix.
 
 Zero-initialize configuration structures. `fm_create(NULL, &ctx)` defaults to a
 250 ms polling/root-validation interval and space for 4,096 ordinary events per
@@ -228,12 +231,14 @@ make format-check docs-check
 Sanitizers require GCC or Clang on POSIX. Formatting is pinned to clang-format
 23.1.5. Make remains available on POSIX; CMake is the Windows build interface.
 
-The GitHub Actions workflow is prepared for pushes to `main`, pull requests to
+The GitHub Actions workflow runs on pushes to `main`, pull requests to
 `main`, and manual runs. Its matrix covers Linux x64 GCC/Clang, macOS ARM64 Apple
 Clang, and Windows x64 MSVC/clang-cl. It also runs POSIX sanitizers, Linux Valgrind,
 formatting, documentation checks, and workflow validation. Successful main builds
 upload examples, the single header, README, and license for 14 days. No release
 tags or GitHub Releases are created automatically.
 
-Repository publication and the first hosted runs are still pending. Until those
-runs pass, Windows/macOS runtime support should be treated as unvalidated.
+The public repository is [seemsindie/filemon](https://github.com/seemsindie/filemon).
+Open [Actions](https://github.com/seemsindie/filemon/actions/workflows/ci.yml) for
+per-platform results, failure diagnostics, and downloadable example artifacts.
+A successful run validates the tested configuration; it is not a stable-v1 guarantee.
